@@ -3,6 +3,7 @@
 local htmlua = require("htmlua")
 
 local DEFAULT_SETTINGS = {
+    -- bridge = "rs_bridge_0"
     stock = {interval = 10, retryDelay = 60, maxFailures = 5},
     log = {path = "rsmanager.log", maxLines = 200},
     files = {stock = "stock.cfg"}
@@ -62,20 +63,40 @@ local function main()
 
     if message then modules.log.warn("main", "%s", message) end
 
-    local ok, error = modules.rs.init(modules.log)
-    if not ok then modules.log.error("main", "rs module initialization failed: %s", tostring(error)); return end
+    local ok, err = modules.rs.init(modules.log, settings.bridge)
+    if not ok then
+        modules.log.error("main", "rs module initialization failed: %s", tostring(err))
+        printError("rs module initialization failed: " .. tostring(err))
+        return
+    end
 
-    ok, error = modules.stock.init(modules, settings.files.stock, settings.stock)
-    if not ok then modules.log.error("main", "stock module initialization failed: %s", tostring(error)); return end
+    ok, err = modules.stock.init(modules, settings.files.stock, settings.stock)
+    if not ok then
+        modules.log.error("main", "stock module initialization failed: %s", tostring(err)) 
+        printError("stock module initialization failed: " .. tostring(err))
+        return
+    end
 
     local template = modules.ui.buildTemplate(term.getSize())
     local manager = htmlua.newPageManager(template)
 
-    ok, error = modules.ui.register(manager, modules):build()
-    if not ok then modules.log.error("main", "failed to build the UI: %s", tostring(error)); return end
+    modules.ui.applyPalette(term)
+
+    ok, err = modules.ui.register(manager, modules):build()
+    if not ok then
+        modules.log.error("main", "failed to build the UI: %s", tostring(err))
+        printError("failed to build the UI: " .. tostring(err))
+        return
+    end
 
     modules.ui.startTasks(manager, settings.stock)
     manager:run()
 end
 
-main()
+local ok, err = pcall(main)
+
+if modules.ui and modules.ui.resetPalette then modules.ui.resetPalette(term) end
+if not ok then
+    if modules.log and modules.log.error then modules.log.error("main", "%s", tostring(err)) end
+    printError(tostring(err)) 
+end

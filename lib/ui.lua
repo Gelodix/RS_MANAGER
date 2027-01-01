@@ -3,6 +3,25 @@
 
 local UI = {}
 
+local palette = {
+    black = 0x3B4252, gray = 0x4C566A, lightGray = 0xD8DEE9, white = 0xECEFF4,
+    blue = 0x5E81AC, cyan = 0x88C0D0, green = 0xA3BE8C, lime = 0xA3BE8C,
+    red = 0xBF616A, orange = 0xD08770, yellow = 0xEBCB8B,
+}
+
+function UI.applyPalette(target)
+    for name, rgb in pairs(palette) do
+        target.setPaletteColour(colors[name], rgb)
+    end
+end
+
+function UI.resetPalette(target)
+    for i = 0, 15 do
+        local color = 2 ^ i
+        target.setPaletteColour(color, term.nativePaletteColour(color))
+    end
+end
+
 --- Returns the table with the base of an element
 local function elementBase(name, elementType, posX, posY, width, height, text)
     return {
@@ -21,6 +40,16 @@ local function pageBase(name, width, height)
     return page
 end
 
+local function style()
+    return {
+        types = {
+            page = {background = "black"},
+            label = {foreground = "lightGray", background = "black"},
+            input = {foreground = "white", background = "gray"}
+        }
+    }
+end
+
 --- Builds the whole template table used by HTMLUA
 --- @param width number term.getSize()
 --- @param height number term.getSize()
@@ -32,7 +61,8 @@ function UI.buildTemplate(width, height)
     table.insert(pages, stockPage)
     local template = {
         default_page = stockPage.name,
-        pages = pages
+        pages = pages,
+        style = style()
     }
     return template
 end
@@ -59,6 +89,13 @@ function UI.buildStockPage(width, height)
     rules.onRowAdd = "saveRules"
     rules.onRowChange = "saveRules"
     rules.onRowRemove = "saveRules"
+
+    rules.headerBackground = "blue"
+    rules.headerForeground = "white"
+    rules.rowColors = { "black", "gray" }
+    rules.footerBackground = "black"
+    rules.footerForeground = "lightGray"
+
     addContent(rules)
     local filterLabel = elementBase(nil, "label", 1, 2, nil, nil, "Filter:")
     addContent(filterLabel)
