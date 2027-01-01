@@ -52,7 +52,7 @@ function UI.buildStockPage(width, height)
         {key = "min", title = "Min", width = 4, type = "integer", min = 0, default = 0, required = true},
         {key = "max", title = "Max", width = 4, type = "integer", min = 0, default = 0, required = true},
         {title = "Stock", width = 6, compute = "getStock"},
-        {title = "State", width = 7, compute = "getRuleState"},
+        {title = "State", width = 7, compute = "getRuleState", onClick = "showRuleDetails"},
         {key = "enabled", title = "On", width = 3, type = "boolean", default = true}
     }
     rules.validate = "checkRule"
@@ -66,6 +66,13 @@ function UI.buildStockPage(width, height)
     filterInput.onChange = {"filter", "rules"}
     addContent(filterInput)
     return page
+end
+
+--- Format an item name
+--- @param name string
+--- @return string formated
+local function formatName(name)
+    return (name:gsub("^.-:", ""):gsub("_", " "):gsub("^%l", string.upper))
 end
 
 --- Adds the action functions to the manager
@@ -92,7 +99,7 @@ function UI.register(manager, modules)
     end)
     :addFunction("itemName", function (_, _, value)
         if type(value) ~= "string" then return "" end
-        return (value:gsub("^.-:", ""):gsub("_", " "):gsub("^%l", string.upper))
+        return formatName(value)
     end)
     :addFunction("stockTick", function (manager, _)
         modules.stock.tick()
@@ -101,6 +108,20 @@ function UI.register(manager, modules)
     end)
     :addFunction("onCraft", function (_, _, isError, id, message)
         modules.stock.onCraftEvent(isError, id, message)
+    end)
+    :addFunction("showRuleDetails", function (_,_, id, _)
+        local state = modules.stock.getRuleDetails(id)
+        if not state then return true end
+        if state.state == "error" then
+            local missingPart = ""
+            if state.missing and #state.missing > 0 then
+                missingPart = (", missing %d %s"):format(state.missing[1].count, formatName(state.missing[1].name))
+            end
+            return false, ("failed %d times: %s%s"):format(state.failures, tostring(state.message), missingPart)
+        elseif state.state == "waiting" then 
+            return false, ("retry in %ds: %s")
+            :format(math.ceil((state.retryAt - os.epoch("utc"))/1000), tostring(state.message))
+        else return true end
     end)
 end
 
